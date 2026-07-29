@@ -1,0 +1,30 @@
+# Personal/generated data - never commit real voice, photos, or output
+input/
+output/
+ready_to_post/
+render_jobs/
+candle pics/
+models/
+logs/
+jobs/*/
+!jobs/_template/
+!jobs/README.md
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editor/OS
+.DS_Store
+Thumbs.db
+
+# Legacy/unrelated subsystems (not part of this project)
+legacy-openvoice/
+docs/
+scripts/
+static/
+config/
+backups/
+.claude/

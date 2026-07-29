@@ -1,0 +1,2 @@
+Drop 3-8 product photos (.jpg/.jpeg/.png/.webp) in this folder, named in the order you want them
+to appear in the reel (e.g. 01_wide.jpg, 02_texture.jpg, 03_lit.jpg). Delete this file once you add photos.

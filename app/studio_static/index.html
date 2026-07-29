@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Local Reel Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <div class="studio-shell">
+    <header class="studio-chrome">
+      <a class="brand" href="#top" aria-label="Local Reel Studio home">
+        <span class="brand-mark" aria-hidden="true">RS</span>
+        <span>
+          <strong>Local Reel Studio</strong>
+          <small>Voice clone to Instagram Reel</small>
+        </span>
+      </a>
+      <nav class="topnav" aria-label="Studio sections">
+        <a href="#top">Home</a>
+        <a href="#howItWorks">Flow</a>
+        <a href="#studioWorkspace">Studio</a>
+        <a href="#export">Export</a>
+      </nav>
+      <div class="chrome-actions">
+        <button class="ghost-action" id="refreshBtn" type="button">Refresh library</button>
+        <div class="engine-pill" id="enginePill">Chatterbox CPU</div>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="site-hero" aria-labelledby="siteTitle">
+        <div class="hero-story">
+          <p class="eyebrow">Local AI reel studio</p>
+          <h1 id="siteTitle">Create product reels with cloned voice, visuals, captions, and export planning.</h1>
+          <p class="hero-copy-text">A guided studio for turning product photos, phone clips, and your cloned voice narration into a 1080x1920 Instagram Reel workflow.</p>
+          <div class="hero-cta-row">
+            <a class="primary-link" href="#studioWorkspace">Open studio</a>
+            <a class="secondary-link" href="#voice">Generate voice first</a>
+          </div>
+          <div class="hero-proof" aria-label="Studio capabilities">
+            <span><b>Local</b><small>CPU voice clone</small></span>
+            <span><b>Voice</b><small>Mood references</small></span>
+            <span><b>9:16</b><small>Reel planning</small></span>
+          </div>
+        </div>
+        <div class="hero-showcase" aria-label="Website preview of the studio workflow">
+          <div class="showcase-reel">
+            <div class="showcase-frame">
+              <span class="showcase-badge">Draft reel</span>
+              <strong>Luxury soy candles, poured with care.</strong>
+              <div class="showcase-wave"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+          </div>
+          <div class="showcase-stack">
+            <div><span>Voice mood</span><strong>Warm introduction</strong></div>
+            <div><span>Media</span><strong>Photos + phone clips</strong></div>
+            <div><span>Caption</span><strong>Lower third</strong></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="website-flow" id="howItWorks" aria-label="How the studio works">
+        <article><span>01</span><strong>Choose the voice mood</strong><small>Select your reference files for calm, premium, excited, urgent, or storytelling tones.</small></article>
+        <article><span>02</span><strong>Write or paste the reel script</strong><small>Generate short clips, cache chunks, and play the cloned voice directly in the page.</small></article>
+        <article><span>03</span><strong>Plan the Reel timeline</strong><small>Add product shots, choose captions, and prepare the 1080x1920 render plan.</small></article>
+      </section>
+
+      <section class="studio-console" id="studioWorkspace" aria-labelledby="studioTitle">
+        <section class="command-board">
+          <div class="command-copy">
+            <p class="eyebrow">Studio workspace</p>
+            <h2 id="studioTitle">Build the voice track, choose the mood, then shape the reel.</h2>
+            <p>Use the console when you are ready to create, preview, and prepare the reel assets.</p>
+          </div>
+          <div class="command-status" aria-label="Studio status">
+            <span class="status-chip"><b>Voice</b><small id="voiceStatus">Ready</small></span>
+            <span class="status-chip"><b>Format</b><small>1080x1920</small></span>
+            <span class="status-chip"><b>Mode</b><small>Local CPU</small></span>
+            <button class="primary-action" id="startVoiceBtn" type="button">Start with voice</button>
+          </div>
+        </section>
+
+        <section class="flow-board" aria-label="Production flow">
+        <div class="flow-step active"><span>01</span><strong>Brief</strong><small>Product, structure, pace</small></div>
+        <div class="flow-step"><span>02</span><strong>Voice</strong><small>Reference, script, mood</small></div>
+        <div class="flow-step"><span>03</span><strong>Media</strong><small>Photos, clips, captions</small></div>
+        <div class="flow-step"><span>04</span><strong>Render</strong><small>Plan, review, export</small></div>
+      </section>
+
+      <section class="production-panel" aria-label="Reel Studio workspace">
+        <aside class="rail rail-left">
+          <article class="desk-card brief-card">
+            <div class="section-title">
+              <p class="eyebrow">Brief</p>
+              <h2>Product direction</h2>
+            </div>
+            <label class="field script-field">
+              <span>Brand and product notes</span>
+              <textarea id="productBrief" rows="7">Hand-poured soy candles in premium glass jars for modern home decor, gifting, and relaxing evening routines.</textarea>
+            </label>
+            <div class="control-grid two">
+              <label class="field">
+                <span>Reel template</span>
+                <select id="templateSelect"></select>
+              </label>
+              <label class="field">
+                <span>Target pace</span>
+                <select id="paceSelect">
+                  <option value="calm">Calm 30 sec</option>
+                  <option value="balanced" selected>Balanced 18 sec</option>
+                  <option value="fast">Fast 12 sec</option>
+                </select>
+              </label>
+            </div>
+          </article>
+
+          <article class="desk-card media-card" id="media">
+            <div class="section-title split-title">
+              <div>
+                <p class="eyebrow">Media</p>
+                <h2>Product shots</h2>
+              </div>
+              <label class="upload-button" for="mediaInput">Add media</label>
+              <input id="mediaInput" type="file" multiple accept="image/*,video/*" />
+            </div>
+            <div class="media-drop" id="mediaDrop">
+              <strong>Drop product photos or phone clips here</strong>
+              <span>Files stay local in this browser while you plan the reel.</span>
+            </div>
+            <div class="media-grid" id="mediaGrid"></div>
+          </article>
+
+          <article class="desk-card captions-card" id="captions">
+            <div class="section-title">
+              <p class="eyebrow">Captions</p>
+              <h2>Overlay style</h2>
+            </div>
+            <div class="control-grid two">
+              <label class="field">
+                <span>Caption style</span>
+                <select id="captionStyle">
+                  <option value="clean">Clean studio</option>
+                  <option value="premium">Premium serif feel</option>
+                  <option value="bold">Bold hook text</option>
+                  <option value="subtitle">Subtitle strip</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Position</span>
+                <select id="captionPosition">
+                  <option value="lower-third" selected>Lower third</option>
+                  <option value="center">Center beat</option>
+                  <option value="top-hook">Top hook</option>
+                </select>
+              </label>
+            </div>
+            <div class="caption-preview" id="captionPreview">Luxury soy candles, poured with care.</div>
+          </article>
+
+          <article class="desk-card checklist-card">
+            <div class="section-title">
+              <p class="eyebrow">Run sheet</p>
+              <h2>Production checklist</h2>
+              <p id="libraryStats">Loading voice library...</p>
+            </div>
+            <div class="checklist-list" aria-label="Production checklist">
+              <div><span></span><strong>Pick reference mood</strong><small>Choose the closest reference tone.</small></div>
+              <div><span></span><strong>Write script</strong><small>Keep each clip focused and natural.</small></div>
+              <div><span></span><strong>Add product media</strong><small>Photos or phone clips for the reel.</small></div>
+              <div><span></span><strong>Generate voice</strong><small>Review output before render planning.</small></div>
+            </div>
+          </article>
+        </aside>
+
+        <section class="stage-column">
+          <article class="preview-stage" aria-label="Reel preview">
+            <div class="stage-header">
+              <div>
+                <p class="eyebrow">Preview</p>
+                <h2>Reel monitor</h2>
+              </div>
+              <div class="stage-meta">
+                <span id="previewDuration">18 sec</span>
+                <span>1080x1920</span>
+              </div>
+            </div>
+            <div class="phone-frame">
+              <div class="phone-screen">
+                <div class="preview-media" id="previewMedia"><span>Product frame</span></div>
+                <div class="preview-caption" id="previewCaption">Our handcrafted soy candles combine luxury ingredients with high-quality glass jars.</div>
+                <canvas id="waveCanvas" width="360" height="84" aria-label="Voice waveform preview"></canvas>
+              </div>
+              <div class="phone-footer">
+                <span id="previewMood">Neutral clone</span>
+                <span>Draft reel</span>
+              </div>
+            </div>
+            <div class="scene-strip" aria-label="Scene beats">
+              <span>Hook</span>
+              <span>Texture</span>
+              <span>Benefit</span>
+              <span>Close</span>
+            </div>
+          </article>
+
+          <article class="desk-card voice-composer" id="voice">
+            <div class="section-title split-title">
+              <div>
+                <p class="eyebrow">Voice</p>
+                <h2>Script and reference</h2>
+              </div>
+              <div class="composer-actions">
+                <span class="mono" id="chunkBadge">1 clip</span>
+                <button class="primary-action" id="generateBtn" type="button">Generate voice</button>
+              </div>
+            </div>
+            <div class="control-grid two">
+              <label class="field">
+                <span>Voice owner</span>
+                <select id="ownerSelect"></select>
+              </label>
+              <label class="field">
+                <span>Reference mood file</span>
+                <select id="referenceSelect"></select>
+              </label>
+            </div>
+            <label class="field script-field">
+              <span>Narration text</span>
+              <textarea id="scriptText" rows="8">Our handcrafted soy candles combine luxury ingredients with high-quality glass jars for a modern, elegant glow.</textarea>
+            </label>
+            <div class="voice-toolbar">
+              <button class="ghost-action" id="sampleTextBtn" type="button">Use mood text</button>
+              <label class="toggle-row"><input id="allowLongCheck" type="checkbox" checked /> Long narration chunks</label>
+              <label class="field compact">
+                <span>Output name</span>
+                <input id="outputName" type="text" value="voice_draft" />
+              </label>
+            </div>
+          </article>
+
+          <article class="desk-card playback-card">
+            <div class="section-title split-title">
+              <div>
+                <p class="eyebrow">Playback</p>
+                <h2>Generated voice</h2>
+              </div>
+            </div>
+            <div class="progress-shell" aria-live="polite"><div class="progress-bar" id="progressBar"></div></div>
+            <div class="job-line"><span id="jobStage">Idle</span><span id="jobPercent">0%</span></div>
+            <audio id="voicePlayer" controls></audio>
+            <label class="field">
+              <span>Use output voice track</span>
+              <select id="outputSelect"></select>
+            </label>
+          </article>
+        </section>
+
+        <aside class="rail rail-right">
+          <article class="desk-card mood-card-shell" id="tone">
+            <div class="section-title">
+              <p class="eyebrow">Director</p>
+              <h2>Mood rack</h2>
+            </div>
+            <div class="mood-list" id="moodList"></div>
+            <label class="field">
+              <span>Custom mood note</span>
+              <input id="customMood" type="text" placeholder="Founder voice, softer CTA, bedtime story..." />
+            </label>
+          </article>
+
+          <article class="desk-card monitor-card-shell">
+            <div class="section-title">
+              <p class="eyebrow">Mood monitor</p>
+              <h2 id="monitorMood">Neutral clone</h2>
+              <p id="monitorLine">Balanced delivery for general narration.</p>
+            </div>
+            <div class="meter-stack">
+              <div class="meter-row"><span>Pacing</span><meter id="meterPacing" min="0" max="100" value="48"></meter></div>
+              <div class="meter-row"><span>Warmth</span><meter id="meterWarmth" min="0" max="100" value="55"></meter></div>
+              <div class="meter-row"><span>Hook energy</span><meter id="meterEnergy" min="0" max="100" value="42"></meter></div>
+              <div class="meter-row"><span>Clarity</span><meter id="meterClarity" min="0" max="100" value="76"></meter></div>
+            </div>
+            <div class="tuning-grid">
+              <label class="field range-field">
+                <span>Expression <b id="expressionValue">0.50</b></span>
+                <input id="expressionRange" type="range" min="0.25" max="2" step="0.01" value="0.5" />
+              </label>
+              <label class="field range-field">
+                <span>Stability <b id="stabilityValue">0.50</b></span>
+                <input id="stabilityRange" type="range" min="0" max="1" step="0.01" value="0.5" />
+              </label>
+              <label class="field compact">
+                <span>Seed</span>
+                <input id="seedInput" type="number" value="0" />
+              </label>
+            </div>
+          </article>
+
+          <article class="desk-card export-card" id="export">
+            <div class="section-title split-title">
+              <div>
+                <p class="eyebrow">Render</p>
+                <h2>Export plan</h2>
+              </div>
+              <button class="ghost-action" id="planBtn" type="button">Prepare plan</button>
+            </div>
+            <div class="export-specs">
+              <div><span>Format</span><strong>1080x1920</strong></div>
+              <div><span>FPS</span><strong><input id="fpsInput" type="number" value="30" min="24" max="60" /></strong></div>
+              <div><span>Output</span><strong><input id="reelOutputName" type="text" value="reel_draft.mp4" /></strong></div>
+            </div>
+            <pre id="planOutput" class="terminal-output">Awaiting media, voice, and script...</pre>
+            <div class="render-actions">
+              <button class="primary-action" id="renderBtn" type="button">Render MP4</button>
+              <a class="ghost-action download-action" id="reelDownload" href="#" download hidden>Download MP4</a>
+            </div>
+            <div class="progress-shell render-progress" aria-live="polite"><div class="progress-bar" id="renderProgressBar"></div></div>
+            <div class="job-line"><span id="renderJobStage">Waiting for render</span><span id="renderJobPercent">0%</span></div>
+            <video id="reelPlayer" class="reel-player" controls playsinline></video>
+            <label class="field">
+              <span>Open rendered reel</span>
+              <select id="reelSelect"></select>
+            </label>
+          </article>
+
+          <article class="desk-card terminal-card">
+            <div class="section-title">
+              <p class="eyebrow">Engine status</p>
+              <h2>Job log</h2>
+            </div>
+            <pre id="jobLog" class="terminal-output">Studio online. Refresh library if you added new reference files.</pre>
+          </article>
+        </aside>
+      </section>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
+
+
+
+
+

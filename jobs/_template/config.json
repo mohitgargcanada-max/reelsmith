@@ -1,0 +1,9 @@
+{
+  "mood_preset": "neutral",
+  "exaggeration": 0.5,
+  "cfg_weight": 0.5,
+  "template": "product_launch",
+  "caption_style": "clean",
+  "caption_position": "lower-third",
+  "fps": 30
+}

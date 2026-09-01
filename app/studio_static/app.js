@@ -4,6 +4,7 @@ const state = {
   mediaFiles: [],
   pollTimer: null,
   renderPollTimer: null,
+  heroPollTimer: null,
   waveTime: 0,
 };
 
@@ -95,6 +96,158 @@ function populateTemplates() {
   (state.data?.templates || []).forEach((item) => select.add(new Option(item.label, item.id)));
 }
 
+function populateHeroModels() {
+  const select = el("heroModelSelect");
+  if (!select) return;
+  const current = select.value;
+  select.innerHTML = "";
+  (state.data?.hero_model_tiers || []).forEach((item) => select.add(new Option(item.label, item.id)));
+  if ([...select.options].some((opt) => opt.value === current)) select.value = current;
+}
+
+function applyCloudAvailability() {
+  const cloud = state.data?.cloud || {};
+  const cloudVoiceOption = [...(el("voiceEngineSelect")?.options || [])].find((opt) => opt.value === "cloud");
+  if (cloudVoiceOption) {
+    cloudVoiceOption.disabled = !cloud.elevenlabs;
+    cloudVoiceOption.textContent = cloud.elevenlabs
+      ? "Cloud - ElevenLabs (her cloned voice)"
+      : "Cloud - ElevenLabs (set ELEVENLABS_API_KEY on server)";
+  }
+  const aiScriptBtn = el("aiScriptBtn");
+  if (aiScriptBtn) {
+    aiScriptBtn.disabled = !cloud.openrouter;
+    aiScriptBtn.title = cloud.openrouter ? "" : "Set OPENROUTER_API_KEY on the server to enable this";
+  }
+  const generateHeroBtn = el("generateHeroBtn");
+  if (generateHeroBtn) {
+    generateHeroBtn.disabled = !cloud.veo;
+    generateHeroBtn.title = cloud.veo ? "" : "Set GEMINI_API_KEY on the server to enable this";
+  }
+}
+
+const SETTINGS_PROVIDER_IDS = ["openrouter", "elevenlabs", "veo"];
+const settingsState = {};
+
+function settingsRow(providerId) {
+  return document.querySelector(`.settings-row[data-provider="${providerId}"]`);
+}
+
+function renderSettingsRow(providerId) {
+  const row = settingsRow(providerId);
+  if (!row) return;
+  const info = settingsState[providerId] || { configured: false, masked: null, editing: false };
+  const input = row.querySelector('[data-role="input"]');
+  const editBtn = row.querySelector('[data-role="edit"]');
+  const saveBtn = row.querySelector('[data-role="save"]');
+  const testBtn = row.querySelector('[data-role="test"]');
+  const status = row.querySelector('[data-role="status"]');
+
+  const editing = info.editing || !info.configured;
+  input.disabled = !editing;
+  input.type = editing ? "password" : "text";
+  input.value = editing ? "" : info.masked || "";
+  editBtn.hidden = editing;
+  saveBtn.hidden = !editing;
+  testBtn.disabled = !info.configured;
+  status.textContent = info.configured ? "Configured" : "Not configured";
+  status.className = `settings-status ${info.configured ? "ok" : "missing"}`;
+}
+
+async function loadSettings() {
+  try {
+    const response = await fetch("/api/settings");
+    if (!response.ok) throw new Error(await response.text());
+    const body = await response.json();
+    SETTINGS_PROVIDER_IDS.forEach((providerId) => {
+      const data = body.providers?.[providerId] || { configured: false, masked: null };
+      settingsState[providerId] = { configured: data.configured, masked: data.masked, editing: false };
+      renderSettingsRow(providerId);
+    });
+  } catch (error) {
+    setLog(`Could not load API key settings:\n${error.message}`);
+  }
+}
+
+function openSettings() {
+  el("settingsOverlay").hidden = false;
+  loadSettings();
+}
+
+function closeSettings() {
+  el("settingsOverlay").hidden = true;
+}
+
+function bindSettingsRow(providerId) {
+  const row = settingsRow(providerId);
+  if (!row) return;
+  const input = row.querySelector('[data-role="input"]');
+  const editBtn = row.querySelector('[data-role="edit"]');
+  const saveBtn = row.querySelector('[data-role="save"]');
+  const testBtn = row.querySelector('[data-role="test"]');
+  const message = row.querySelector('[data-role="message"]');
+
+  editBtn.addEventListener("click", () => {
+    settingsState[providerId] = { ...(settingsState[providerId] || {}), editing: true };
+    message.textContent = "";
+    message.className = "settings-message";
+    renderSettingsRow(providerId);
+    input.focus();
+  });
+
+  saveBtn.addEventListener("click", async () => {
+    const value = input.value.trim();
+    if (!value) {
+      message.textContent = "Paste a key first.";
+      message.className = "settings-message error";
+      return;
+    }
+    saveBtn.disabled = true;
+    message.textContent = "Saving...";
+    message.className = "settings-message";
+    try {
+      const response = await fetch(`/api/settings/${providerId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ api_key: value }),
+      });
+      if (!response.ok) {
+        const detail = await response.json().catch(() => null);
+        throw new Error(detail?.detail || "Save failed");
+      }
+      const body = await response.json();
+      settingsState[providerId] = { configured: body.configured, masked: body.masked, editing: false };
+      renderSettingsRow(providerId);
+      message.textContent = "Saved.";
+      message.className = "settings-message ok";
+      await refreshBootstrap();
+    } catch (error) {
+      message.textContent = error.message;
+      message.className = "settings-message error";
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  testBtn.addEventListener("click", async () => {
+    testBtn.disabled = true;
+    message.textContent = "Testing...";
+    message.className = "settings-message";
+    try {
+      const response = await fetch(`/api/settings/${providerId}/test`, { method: "POST" });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.detail || "Test failed");
+      message.textContent = body.message || "Working.";
+      message.className = "settings-message ok";
+    } catch (error) {
+      message.textContent = error.message;
+      message.className = "settings-message error";
+    } finally {
+      testBtn.disabled = false;
+    }
+  });
+}
+
 function populateMoods() {
   const list = el("moodList");
   list.innerHTML = "";
@@ -161,6 +314,8 @@ async function refreshBootstrap() {
   populateReels();
   populateTemplates();
   populateMoods();
+  populateHeroModels();
+  applyCloudAvailability();
   if (!moodById(state.selectedMood)) state.selectedMood = "neutral";
   selectMood(state.selectedMood, false);
   const libraryStats = el("libraryStats");
@@ -178,6 +333,29 @@ function selectedOutputUrl(filename) {
 function selectedReelUrl(filename) {
   const item = (state.data?.reels || []).find((output) => output.filename === filename);
   return item?.url || (filename ? `/output/${encodeURIComponent(filename)}` : "");
+}
+
+function showCancelButton(id, jobId) {
+  const btn = el(id);
+  if (!btn) return;
+  btn.hidden = false;
+  btn.dataset.jobId = jobId;
+}
+
+function hideCancelButton(id) {
+  const btn = el(id);
+  if (!btn) return;
+  btn.hidden = true;
+  delete btn.dataset.jobId;
+}
+
+async function cancelJobById(jobId) {
+  if (!jobId) return;
+  try {
+    await fetch(`/api/jobs/${jobId}/cancel`, { method: "POST" });
+  } catch (error) {
+    setLog(`Cancel request failed:\n${error.message}`);
+  }
 }
 
 async function startGenerate() {
@@ -203,6 +381,7 @@ async function startGenerate() {
     seed: Number.isFinite(seedValue) ? seedValue : null,
     output_name: el("outputName").value,
     allow_long: el("allowLongCheck").checked,
+    voice_engine: el("voiceEngineSelect").value,
   };
 
   el("generateBtn").disabled = true;
@@ -219,6 +398,7 @@ async function startGenerate() {
     });
     if (!response.ok) throw new Error(await response.text());
     const body = await response.json();
+    showCancelButton("cancelVoiceBtn", body.job_id);
     pollJob(body.job_id);
   } catch (error) {
     el("generateBtn").disabled = false;
@@ -240,6 +420,7 @@ async function pollJob(jobId) {
 
     if (job.status === "complete") {
       el("generateBtn").disabled = false;
+      hideCancelButton("cancelVoiceBtn");
       el("voiceStatus").className = "status-dot ready";
       el("voiceStatus").textContent = "Ready";
       if (job.audio_url) {
@@ -254,8 +435,18 @@ async function pollJob(jobId) {
       return;
     }
 
+    if (job.status === "cancelled") {
+      el("generateBtn").disabled = false;
+      hideCancelButton("cancelVoiceBtn");
+      el("voiceStatus").className = "status-dot error";
+      el("voiceStatus").textContent = "Cancelled";
+      setLog([...(job.logs || []), "Cancelled by user"]);
+      return;
+    }
+
     if (job.status === "error") {
       el("generateBtn").disabled = false;
+      hideCancelButton("cancelVoiceBtn");
       el("voiceStatus").className = "status-dot error";
       el("voiceStatus").textContent = "Error";
       setLog([...(job.logs || []), job.error || "Generation failed"]);
@@ -369,6 +560,7 @@ async function startRender() {
     });
     if (!response.ok) throw new Error(await response.text());
     const body = await response.json();
+    showCancelButton("cancelRenderBtn", body.job_id);
     pollRenderJob(body.job_id);
   } catch (error) {
     el("renderBtn").disabled = false;
@@ -388,6 +580,7 @@ async function pollRenderJob(jobId) {
 
     if (job.status === "complete") {
       el("renderBtn").disabled = false;
+      hideCancelButton("cancelRenderBtn");
       if (job.video_url) {
         el("reelPlayer").src = job.video_url;
         el("reelPlayer").load();
@@ -409,8 +602,16 @@ async function pollRenderJob(jobId) {
       return;
     }
 
+    if (job.status === "cancelled") {
+      el("renderBtn").disabled = false;
+      hideCancelButton("cancelRenderBtn");
+      setLog([...(job.logs || []), "Cancelled by user"]);
+      return;
+    }
+
     if (job.status === "error") {
       el("renderBtn").disabled = false;
+      hideCancelButton("cancelRenderBtn");
       setLog([...(job.logs || []), job.error || "Render failed"]);
       return;
     }
@@ -420,6 +621,159 @@ async function pollRenderJob(jobId) {
     el("renderBtn").disabled = false;
     setRenderProgress(1, "Render polling failed");
     setLog(`Render polling failed:\n${error.message}`);
+  }
+}
+
+async function generateAiScript() {
+  const brief = el("productBrief").value.trim();
+  if (!brief) {
+    setLog("Add brand/product notes in the Brief card first.");
+    return;
+  }
+  const payload = {
+    product_brief: brief,
+    mood: state.selectedMood,
+    custom_mood: el("customMood").value,
+    reviewer_model: el("scriptReviewerModel").value.trim(),
+  };
+
+  const btn = el("aiScriptBtn");
+  btn.disabled = true;
+  btn.textContent = "Writing...";
+  setLog("Asking OpenRouter for a script draft...");
+
+  try {
+    const response = await fetch("/api/suggest-script", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => null);
+      throw new Error(detail?.detail || (await response.text().catch(() => "Request failed")));
+    }
+    const body = await response.json();
+    el("scriptText").value = body.script;
+    updateCaptionPreview();
+    el("aiScriptHashtags").textContent = (body.hashtags || []).join(" ");
+    setLog(`Script drafted with ${body.model}.`);
+  } catch (error) {
+    setLog(`AI script generation failed:\n${error.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Generate with AI";
+  }
+}
+
+function setHeroProgress(progress, stage) {
+  const pct = Math.round(clamp(progress || 0, 0, 1) * 100);
+  el("heroProgressBar").style.width = `${pct}%`;
+  el("heroJobPercent").textContent = `${pct}%`;
+  el("heroJobStage").textContent = stage || "Idle";
+}
+
+async function addHeroClipToMedia(url, filename) {
+  try {
+    const response = await fetch(url);
+    const blob = await response.blob();
+    const file = new File([blob], filename, { type: blob.type || "video/mp4" });
+    renderMedia([file, ...state.mediaFiles]);
+  } catch (error) {
+    setLog(`Hero clip generated, but could not attach it to Media automatically:\n${error.message}\nDownload it from Playback and add it to Media manually.`);
+  }
+}
+
+async function pollHeroJob(jobId) {
+  window.clearTimeout(state.heroPollTimer);
+  try {
+    const response = await fetch(`/api/jobs/${jobId}`);
+    if (!response.ok) throw new Error(await response.text());
+    const job = await response.json();
+    setHeroProgress(job.progress || 0, job.stage || job.status);
+    setLog(job.logs || []);
+
+    if (job.status === "complete") {
+      el("generateHeroBtn").disabled = false;
+      hideCancelButton("cancelHeroBtn");
+      if (job.video_url) {
+        el("heroPreview").src = job.video_url;
+        el("heroPreview").hidden = false;
+        el("heroPreview").load();
+        await addHeroClipToMedia(job.video_url, job.output || `hero_${jobId}.mp4`);
+      }
+      setLog([...(job.logs || []), "Hero clip added to Media as the first scene."]);
+      return;
+    }
+
+    if (job.status === "cancelled") {
+      el("generateHeroBtn").disabled = false;
+      hideCancelButton("cancelHeroBtn");
+      setLog([...(job.logs || []), "Cancelled by user"]);
+      return;
+    }
+
+    if (job.status === "error") {
+      el("generateHeroBtn").disabled = false;
+      hideCancelButton("cancelHeroBtn");
+      setLog([...(job.logs || []), job.error || "Hero clip generation failed"]);
+      return;
+    }
+
+    state.heroPollTimer = window.setTimeout(() => pollHeroJob(jobId), 1600);
+  } catch (error) {
+    el("generateHeroBtn").disabled = false;
+    setLog(`Hero clip polling failed:\n${error.message}`);
+  }
+}
+
+async function startGenerateHero() {
+  const prompt = el("heroPromptText").value.trim();
+  const sourceFiles = el("heroSourceInput").files;
+  if (!prompt) {
+    setLog("Describe the motion/scene for the hero clip first.");
+    return;
+  }
+  if (!sourceFiles.length) {
+    setLog("Add a source photo for the hero clip.");
+    return;
+  }
+
+  const form = new FormData();
+  form.append("hero_prompt", prompt);
+  form.append("hero_duration", el("heroDurationSelect").value);
+  form.append("hero_model", el("heroModelSelect").value);
+  form.append("source_image", sourceFiles[0], sourceFiles[0].name);
+  const avatarFiles = el("heroAvatarInput").files;
+  if (avatarFiles.length) form.append("avatar_image", avatarFiles[0], avatarFiles[0].name);
+
+  el("generateHeroBtn").disabled = true;
+  el("heroPreview").hidden = true;
+  setHeroProgress(0.01, "Queued for AI hero clip (Veo)");
+  setLog("Starting AI hero clip generation (bills your Gemini API key)...");
+
+  try {
+    const response = await fetch("/api/generate-hero", { method: "POST", body: form });
+    if (!response.ok) throw new Error(await response.text());
+    const body = await response.json();
+    showCancelButton("cancelHeroBtn", body.job_id);
+    pollHeroJob(body.job_id);
+  } catch (error) {
+    el("generateHeroBtn").disabled = false;
+    setHeroProgress(1, "Hero clip request failed");
+    setLog(`Hero clip request failed:\n${error.message}`);
+  }
+}
+
+async function emergencyStop() {
+  if (!window.confirm("This immediately ends the Reel Studio server process - every running job stops. You'll need to restart it with start-reel-studio.ps1. Continue?")) {
+    return;
+  }
+  setLog("Sending emergency stop...");
+  try {
+    await fetch("/api/emergency-stop", { method: "POST" });
+    setLog("Server is stopping now. Restart it with start-reel-studio.ps1.");
+  } catch (error) {
+    setLog("Server connection dropped - it has stopped. Restart it with start-reel-studio.ps1.");
   }
 }
 
@@ -466,6 +820,15 @@ function drawWave() {
 
 function bindEvents() {
   el("refreshBtn").addEventListener("click", refreshBootstrap);
+  el("settingsBtn").addEventListener("click", openSettings);
+  el("settingsCloseBtn").addEventListener("click", closeSettings);
+  el("settingsOverlay").addEventListener("click", (event) => {
+    if (event.target === el("settingsOverlay")) closeSettings();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !el("settingsOverlay").hidden) closeSettings();
+  });
+  SETTINGS_PROVIDER_IDS.forEach(bindSettingsRow);
   el("startVoiceBtn").addEventListener("click", () => el("voice").scrollIntoView({ behavior: "smooth", block: "start" }));
   el("ownerSelect").addEventListener("change", populateReferences);
   el("sampleTextBtn").addEventListener("click", () => selectMood(state.selectedMood, true));
@@ -476,8 +839,14 @@ function bindEvents() {
   el("captionStyle").addEventListener("change", updateCaptionPreview);
   el("captionPosition").addEventListener("change", updateCaptionPreview);
   el("generateBtn").addEventListener("click", startGenerate);
+  el("cancelVoiceBtn").addEventListener("click", () => cancelJobById(el("cancelVoiceBtn").dataset.jobId));
+  el("aiScriptBtn").addEventListener("click", generateAiScript);
   el("planBtn").addEventListener("click", preparePlan);
   el("renderBtn").addEventListener("click", startRender);
+  el("cancelRenderBtn").addEventListener("click", () => cancelJobById(el("cancelRenderBtn").dataset.jobId));
+  el("generateHeroBtn").addEventListener("click", startGenerateHero);
+  el("cancelHeroBtn").addEventListener("click", () => cancelJobById(el("cancelHeroBtn").dataset.jobId));
+  el("emergencyStopBtn").addEventListener("click", emergencyStop);
   el("outputSelect").addEventListener("change", () => {
     const url = selectedOutputUrl(el("outputSelect").value);
     if (url) el("voicePlayer").src = url;

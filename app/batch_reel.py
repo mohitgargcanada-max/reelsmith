@@ -14,20 +14,15 @@ import uuid
 from pathlib import Path
 from urllib.parse import quote
 
+import cloud_video
+import cloud_voice
+from script_writer import ScriptWriterError, generate_script as _shared_generate_script
+
 STUDIO_URL = os.environ.get('REEL_STUDIO_URL', 'http://127.0.0.1:7870')
-OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models'
-OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions'
-MAX_SCRIPT_CHARS = 420
 
 IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp'}
 VIDEO_EXTENSIONS = {'.mp4', '.mov', '.m4v'}
 MEDIA_EXTENSIONS = IMAGE_EXTENSIONS | VIDEO_EXTENSIONS
-
-FALLBACK_HASHTAGS = [
-    '#HomeDecor', '#CandleLove', '#HandmadeCanada', '#BramptonBusiness',
-    '#SoyCandles', '#SpiritualDecor', '#GTASmallBusiness', '#GiftIdeas',
-    '#PoojaEssentials', '#MindfulLiving',
-]
 
 # Chatterbox mispronounces the brand's stylized spelling ("Makerz", "Marvelz", the bare
 # domain). This only rewrites what gets SPOKEN - captions/hashtags keep the real spelling
@@ -135,84 +130,13 @@ def wait_for_job(job_id: str, label: str) -> dict:
         time.sleep(2)
 
 
-def openrouter_headers(api_key: str) -> dict:
-    return {'Content-Type': 'application/json', 'Authorization': f'Bearer {api_key}'}
-
-
-def pick_free_model(api_key: str) -> str:
-    req = urllib.request.Request(OPENROUTER_MODELS_URL, headers=openrouter_headers(api_key))
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        payload = json.loads(resp.read().decode('utf-8'))
-    free_ids = sorted(item['id'] for item in payload.get('data', []) if item.get('id', '').endswith(':free'))
-    if not free_ids:
-        raise JobError('No free OpenRouter models available right now; pass --draft-model explicitly.')
-    return free_ids[0]
-
-
-def call_openrouter(api_key: str, model: str, system: str, prompt: str, max_tokens: int = 220) -> str:
-    body = {
-        'model': model,
-        'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}],
-        'temperature': 0.8,
-        'max_tokens': max_tokens,
-    }
-    req = urllib.request.Request(
-        OPENROUTER_CHAT_URL, data=json.dumps(body).encode('utf-8'), headers=openrouter_headers(api_key), method='POST'
-    )
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        payload = json.loads(resp.read().decode('utf-8'))
-    return payload['choices'][0]['message']['content'].strip()
-
-
-def parse_script_response(raw: str) -> tuple[str, list[str]]:
-    try:
-        data = json.loads(raw)
-        script = re.sub(r'\s+', ' ', str(data.get('script', ''))).strip()
-        hashtags = [str(tag) for tag in data.get('hashtags', []) if str(tag).strip()]
-        if script:
-            return script[:MAX_SCRIPT_CHARS], hashtags[:12]
-    except (json.JSONDecodeError, AttributeError, TypeError):
-        pass
-    return re.sub(r'\s+', ' ', raw).strip()[:MAX_SCRIPT_CHARS], []
-
-
 def generate_script(
     brief: str, mood: str, api_key: str | None, draft_model: str | None, reviewer_model: str | None
 ) -> tuple[str, list[str], str]:
-    if not api_key:
-        raise JobError('No script.txt in the job folder and OPENROUTER_API_KEY is not set - add one or the other.')
-    model = draft_model or pick_free_model(api_key)
-    prompt = (
-        'Write a short Instagram Reel voiceover script for a handmade home-decor/candle brand.\n'
-        f'Mood: {mood}\nProduct brief: {brief}\n'
-        f'Max {MAX_SCRIPT_CHARS} characters of narration. Emotionally warm and sensory, ends with a soft call '
-        'to action (visit the site, book an appointment, or place an order).\n'
-        'Reply with ONLY JSON: {"script": "...", "hashtags": ["#tag1", "#tag2", ...]} with 8-12 relevant hashtags.'
-    )
-    draft_raw = call_openrouter(
-        api_key, model,
-        'You write concise, emotionally resonant short-form voiceover scripts for a small handmade-goods brand.',
-        prompt,
-    )
-    script, hashtags = parse_script_response(draft_raw)
-    used_model = model
-    if reviewer_model:
-        review_prompt = (
-            'Tighten and elevate this Instagram Reel voiceover script for maximum emotional pull and a stronger '
-            f'call to action, keeping it under {MAX_SCRIPT_CHARS} characters. Keep the same product facts.\n'
-            f'Original brief: {brief}\nMood: {mood}\nDraft script: {script}\nDraft hashtags: {hashtags}\n'
-            'Reply with ONLY JSON: {"script": "...", "hashtags": [...]}.'
-        )
-        review_raw = call_openrouter(
-            api_key, reviewer_model,
-            'You are a senior direct-response copywriter reviewing and polishing short-form voiceover scripts.',
-            review_prompt,
-        )
-        reviewed_script, reviewed_hashtags = parse_script_response(review_raw)
-        if reviewed_script:
-            script, hashtags = reviewed_script, (reviewed_hashtags or hashtags)
-        used_model = f'{model} -> reviewed by {reviewer_model}'
-    return script, (hashtags or FALLBACK_HASHTAGS), used_model
+    try:
+        return _shared_generate_script(brief, mood, api_key, draft_model, reviewer_model)
+    except ScriptWriterError as exc:
+        raise JobError(str(exc)) from exc
 
 
 def collect_media(job_dir: Path) -> list[Path]:
@@ -248,25 +172,86 @@ def run_job(job_dir: Path, draft_model: str | None, reviewer_model: str | None) 
         script, hashtags, used_model = generate_script(brief, mood, api_key, draft_model, reviewer_model)
     print(f'Script ({used_model}):\n  {script}\n')
 
+    repo_root = job_dir.parents[1]
+    voice_engine = config.get('voice_engine', 'local')
+    hero_engine = config.get('hero_engine', 'manual')
+
+    if hero_engine == 'cloud':
+        gemini_key = os.environ.get('GEMINI_API_KEY')
+        if not gemini_key:
+            raise JobError('hero_engine is "cloud" but GEMINI_API_KEY is not set')
+        images_dir = job_dir / 'images'
+        hero_source_name = config.get('hero_source_image')
+        if hero_source_name:
+            hero_source = images_dir / hero_source_name
+        else:
+            candidates = sorted(p for p in images_dir.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS)
+            if not candidates:
+                raise JobError('hero_engine is "cloud" but no source image found in images/ to animate')
+            hero_source = candidates[0]
+        hero_prompt = config.get('hero_prompt')
+        if not hero_prompt:
+            raise JobError('hero_engine is "cloud" but config.json has no "hero_prompt"')
+        avatar_name = config.get('avatar_image')
+        avatar_refs = [images_dir / avatar_name] if avatar_name else None
+        hero_output = images_dir / '00_ai_hero.mp4'
+        print(f'Generating AI hero clip from {hero_source.name} via Veo (this bills your Gemini API key)...')
+        cloud_video.generate_hero_clip(
+            gemini_key, hero_source, hero_prompt, hero_output,
+            duration_seconds=config.get('hero_duration', 6),
+            reference_image_paths=avatar_refs,
+        )
+        print(f'Hero clip ready: {hero_output.name}')
+
     media_files = collect_media(job_dir)
     print(f'Media files: {[p.name for p in media_files]}')
 
     print('Generating voice...')
-    gen = http_json('POST', '/api/generate', {
-        'reference': reference,
-        'text': phoneticize_for_tts(script),
-        'mood': config.get('mood_preset', 'neutral'),
-        'exaggeration': config.get('exaggeration', 0.5),
-        'cfg_weight': config.get('cfg_weight', 0.5),
-        'output_name': job_dir.name,
-    })
-    voice_job = wait_for_job(gen['job_id'], 'voice')
+    if voice_engine == 'cloud':
+        elevenlabs_key = os.environ.get('ELEVENLABS_API_KEY')
+        if not elevenlabs_key:
+            raise JobError('voice_engine is "cloud" but ELEVENLABS_API_KEY is not set')
+        voice_name = config.get('elevenlabs_voice_name') or reference.split(' - ')[0]
+        # ElevenLabs cloning improves with MORE reference audio in one clone (up to 25
+        # files), unlike Chatterbox's per-clip conditioning - so gather every "Owner -
+        # Mood.ext" clip for this owner into one robust clone instead of one clip per mood.
+        # Delivery still varies per mood via voice_settings in generate_speech(), not via
+        # separate clones.
+        input_dir = repo_root / 'input'
+        owner_clips = sorted(
+            p for p in input_dir.iterdir()
+            if p.is_file() and p.suffix.lower() in ('.wav', '.mp3', '.m4a')
+            and p.stem.split(' - ', 1)[0].strip().lower() == voice_name.strip().lower()
+        )
+        if not owner_clips:
+            raise JobError(f'No reference clips found in input/ for "{voice_name}"')
+        cache_file = input_dir / '.elevenlabs_voice_ids.json'
+        voice_id = cloud_voice.get_or_create_voice_id(elevenlabs_key, voice_name, owner_clips, cache_file)
+        voice_output_path = repo_root / 'output' / f'{job_dir.name}_elevenlabs.mp3'
+        voice_output_path.parent.mkdir(parents=True, exist_ok=True)
+        cloud_voice.generate_speech(
+            elevenlabs_key, voice_id, phoneticize_for_tts(script), voice_output_path,
+            mood=config.get('mood_preset', 'neutral'),
+        )
+        voice_track_name = voice_output_path.name
+        print(f'Cloud voice ready: {voice_track_name} (cloned from {len(owner_clips)} reference clips)')
+    else:
+        gen = http_json('POST', '/api/generate', {
+            'reference': reference,
+            'text': phoneticize_for_tts(script),
+            'mood': config.get('mood_preset', 'neutral'),
+            'exaggeration': config.get('exaggeration', 0.5),
+            'cfg_weight': config.get('cfg_weight', 0.5),
+            'output_name': job_dir.name,
+        })
+        voice_job = wait_for_job(gen['job_id'], 'voice')
+        voice_track_name = voice_job['output']
 
     print('Rendering reel...')
     render = http_multipart(
         '/api/render-reel',
         {
-            'voice_track': voice_job['output'],
+            'voice_track': voice_track_name,
             'product_brief': brief,
             'script': script,
             'template': config.get('template', 'product_launch'),

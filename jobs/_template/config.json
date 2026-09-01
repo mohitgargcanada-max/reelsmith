@@ -5,5 +5,7 @@
   "template": "product_launch",
   "caption_style": "clean",
   "caption_position": "lower-third",
-  "fps": 30
+  "fps": 30,
+  "voice_engine": "local",
+  "hero_engine": "manual"
 }

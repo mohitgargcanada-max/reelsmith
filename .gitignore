@@ -4,11 +4,16 @@ output/
 ready_to_post/
 render_jobs/
 candle pics/
+rachna pic/
 models/
 logs/
 jobs/*/
 !jobs/_template/
 !jobs/README.md
+
+# Stray generated video/audio samples that sometimes land at repo root
+/*.mp4
+/*.wav
 
 # Python
 __pycache__/

@@ -27,7 +27,14 @@
         <a href="#export">Export</a>
       </nav>
       <div class="chrome-actions">
+        <button class="ghost-action icon-button" id="settingsBtn" type="button" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82A1.65 1.65 0 0 0 3 13.09H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
         <button class="ghost-action" id="refreshBtn" type="button">Refresh library</button>
+        <button class="ghost-action danger-action" id="emergencyStopBtn" type="button" title="Ends the server immediately - use if the CPU is pegged and Stop isn't fast enough">Emergency stop</button>
         <div class="engine-pill" id="enginePill">Chatterbox CPU</div>
       </div>
     </header>
@@ -135,6 +142,48 @@
             <div class="media-grid" id="mediaGrid"></div>
           </article>
 
+          <article class="desk-card hero-clip-card" id="heroClip">
+            <div class="section-title split-title">
+              <div>
+                <p class="eyebrow">AI hero clip</p>
+                <h2>Veo motion clip (cloud)</h2>
+              </div>
+              <button class="ghost-action danger-action" id="cancelHeroBtn" type="button" hidden>Stop</button>
+            </div>
+            <div class="control-grid two">
+              <label class="field">
+                <span>Source photo</span>
+                <input id="heroSourceInput" type="file" accept="image/*" />
+              </label>
+              <label class="field">
+                <span>Avatar reference (optional)</span>
+                <input id="heroAvatarInput" type="file" accept="image/*" />
+              </label>
+            </div>
+            <label class="field script-field">
+              <span>Motion / scene prompt</span>
+              <textarea id="heroPromptText" rows="3" placeholder="Slow push-in on the candle, warm light flickering, camera drifts left..."></textarea>
+            </label>
+            <div class="control-grid two">
+              <label class="field">
+                <span>Model tier</span>
+                <select id="heroModelSelect"></select>
+              </label>
+              <label class="field">
+                <span>Duration</span>
+                <select id="heroDurationSelect">
+                  <option value="8" selected>8 sec (only duration Veo 1080p accepts)</option>
+                </select>
+              </label>
+            </div>
+            <div class="voice-toolbar">
+              <button class="primary-action" id="generateHeroBtn" type="button">Generate hero clip</button>
+            </div>
+            <div class="progress-shell" aria-live="polite"><div class="progress-bar" id="heroProgressBar"></div></div>
+            <div class="job-line"><span id="heroJobStage">Idle</span><span id="heroJobPercent">0%</span></div>
+            <video id="heroPreview" class="reel-player" controls playsinline hidden></video>
+          </article>
+
           <article class="desk-card captions-card" id="captions">
             <div class="section-title">
               <p class="eyebrow">Captions</p>
@@ -216,6 +265,7 @@
               </div>
               <div class="composer-actions">
                 <span class="mono" id="chunkBadge">1 clip</span>
+                <button class="ghost-action danger-action" id="cancelVoiceBtn" type="button" hidden>Stop</button>
                 <button class="primary-action" id="generateBtn" type="button">Generate voice</button>
               </div>
             </div>
@@ -229,18 +279,33 @@
                 <select id="referenceSelect"></select>
               </label>
             </div>
+            <div class="control-grid two">
+              <label class="field">
+                <span>Voice engine</span>
+                <select id="voiceEngineSelect">
+                  <option value="local" selected>Local Chatterbox (free, private)</option>
+                  <option value="cloud">Cloud - ElevenLabs (her cloned voice)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>AI reviewer model (optional)</span>
+                <input id="scriptReviewerModel" type="text" placeholder="e.g. anthropic/claude-3.5-haiku" />
+              </label>
+            </div>
             <label class="field script-field">
               <span>Narration text</span>
               <textarea id="scriptText" rows="8">Our handcrafted soy candles combine luxury ingredients with high-quality glass jars for a modern, elegant glow.</textarea>
             </label>
             <div class="voice-toolbar">
               <button class="ghost-action" id="sampleTextBtn" type="button">Use mood text</button>
+              <button class="ghost-action" id="aiScriptBtn" type="button">Generate with AI</button>
               <label class="toggle-row"><input id="allowLongCheck" type="checkbox" checked /> Long narration chunks</label>
               <label class="field compact">
                 <span>Output name</span>
                 <input id="outputName" type="text" value="voice_draft" />
               </label>
             </div>
+            <p class="mono ai-hashtags" id="aiScriptHashtags"></p>
           </article>
 
           <article class="desk-card playback-card">
@@ -317,6 +382,7 @@
             <pre id="planOutput" class="terminal-output">Awaiting media, voice, and script...</pre>
             <div class="render-actions">
               <button class="primary-action" id="renderBtn" type="button">Render MP4</button>
+              <button class="ghost-action danger-action" id="cancelRenderBtn" type="button" hidden>Stop</button>
               <a class="ghost-action download-action" id="reelDownload" href="#" download hidden>Download MP4</a>
             </div>
             <div class="progress-shell render-progress" aria-live="polite"><div class="progress-bar" id="renderProgressBar"></div></div>
@@ -339,6 +405,61 @@
       </section>
       </section>
     </main>
+  </div>
+
+  <div class="modal-overlay" id="settingsOverlay" hidden>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-header">
+        <h2 id="settingsTitle">API keys</h2>
+        <button class="ghost-action" id="settingsCloseBtn" type="button" aria-label="Close settings">Close</button>
+      </div>
+      <p class="modal-intro">Saved locally in <code>config/api_keys.json</code> on this machine and used only to call each provider's own API. Nothing here is committed to git.</p>
+
+      <div class="settings-row" data-provider="openrouter">
+        <div class="settings-row-head">
+          <strong>OpenRouter</strong>
+          <span class="settings-status" data-role="status">Loading...</span>
+        </div>
+        <p class="settings-help">Used for AI script drafting.</p>
+        <div class="settings-row-body">
+          <input data-role="input" type="password" placeholder="sk-or-v1-..." autocomplete="off" />
+          <button class="ghost-action" data-role="edit" type="button" hidden>Edit</button>
+          <button class="primary-action" data-role="save" type="button">Save</button>
+          <button class="ghost-action" data-role="test" type="button" disabled>Test</button>
+        </div>
+        <p class="settings-message" data-role="message"></p>
+      </div>
+
+      <div class="settings-row" data-provider="elevenlabs">
+        <div class="settings-row-head">
+          <strong>ElevenLabs</strong>
+          <span class="settings-status" data-role="status">Loading...</span>
+        </div>
+        <p class="settings-help">Used for cloud voice cloning.</p>
+        <div class="settings-row-body">
+          <input data-role="input" type="password" placeholder="sk_..." autocomplete="off" />
+          <button class="ghost-action" data-role="edit" type="button" hidden>Edit</button>
+          <button class="primary-action" data-role="save" type="button">Save</button>
+          <button class="ghost-action" data-role="test" type="button" disabled>Test</button>
+        </div>
+        <p class="settings-message" data-role="message"></p>
+      </div>
+
+      <div class="settings-row" data-provider="veo">
+        <div class="settings-row-head">
+          <strong>Google Veo / Gemini</strong>
+          <span class="settings-status" data-role="status">Loading...</span>
+        </div>
+        <p class="settings-help">Used for AI hero clip generation.</p>
+        <div class="settings-row-body">
+          <input data-role="input" type="password" placeholder="AIza..." autocomplete="off" />
+          <button class="ghost-action" data-role="edit" type="button" hidden>Edit</button>
+          <button class="primary-action" data-role="save" type="button">Save</button>
+          <button class="ghost-action" data-role="test" type="button" disabled>Test</button>
+        </div>
+        <p class="settings-message" data-role="message"></p>
+      </div>
+    </div>
   </div>
 </body>
 </html>
